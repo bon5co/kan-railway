@@ -5,13 +5,18 @@
 **Deploy on Railway:** [Kan template](https://railway.com/deploy/kan-or-just-updated-trello-alternative-y?referralCode=Z1xivh&utm_medium=integration&utm_source=template&utm_campaign=generic)
 
 Wrapper image over [Kan](https://github.com/kanbn/kan) for Railway, built for the
-`Kan | (Just Updated) Trello Alternative You Can Actually Sign Into` template.
+`Kan | (Just Updated) Open Source Trello Alternative, Self-Hosted Kanban Board` template.
 
-Both upstream images are pinned by digest:
+Both upstream images follow their rolling `0.8` line (Kan is 0.x, so the minor is its
+breaking line), and CI rebuilds this image every Monday with `pull: true`, so the newest
+0.8.x arrives without an edit here. The image is published as `ghcr.io/bon5co/kan-railway:0.8`
+(and `:latest`), never as an exact version.
 
-- `ghcr.io/kanbn/kan:0.6.0` — the Next.js web app (distroless).
-- `ghcr.io/kanbn/kan-migrate:0.6.0` — the drizzle migrations (files only; the
-  drizzle-kit toolchain is reinstalled here against glibc to match the web image).
+- `ghcr.io/kanbn/kan:0.8` — the all-in-one Kan image: the Next.js web app plus the embedded
+  REST API (distroless).
+- `ghcr.io/kanbn/kan-migrate:0.8` — the drizzle migrations (files only; the drizzle-kit
+  toolchain is reinstalled here on `node:24-trixie-slim`, the Node major and Debian release
+  upstream ships Kan on).
 
 ## What this changes
 
@@ -26,15 +31,18 @@ Both upstream images are pinned by digest:
 3. **`drizzle.config.ts` no longer forces TLS.** Upstream hardcodes
    `ssl: NODE_ENV === "production"`, which cannot connect to a plain Postgres on
    Railway's project-private network. Set `POSTGRES_SSL=true` to restore it.
-4. **Two silent-data-loss modes became refusals.** Empty `POSTGRES_URL` (Kan
+4. **The template's literal settings are baked in.** `NEXT_PUBLIC_ALLOW_CREDENTIALS=true`,
+   `NEXT_PUBLIC_DISABLE_EMAIL=true` and `KAN_EMBEDDED_API=/app/api/main.mjs` (upstream's
+   all-in-one image sets that last one in its own `ENV`, which a `COPY` of `/app` does not
+   carry over) are image defaults, so the Railway deploy form has nothing to fill in.
+5. **Two silent-data-loss modes became refusals.** Empty `POSTGRES_URL` (Kan
    falls back to ephemeral in-container PGLite) and empty `BETTER_AUTH_SECRET`
    (forgeable sessions) both exit with a named error instead of booting.
 
 ## What it does not change
 
-Sign-in configuration is left to the template's variables, not baked here.
-Note that Kan disables email/password sign-in unless
-`NEXT_PUBLIC_ALLOW_CREDENTIALS=true`
-([`packages/auth/src/auth.ts`](https://github.com/kanbn/kan/blob/main/packages/auth/src/auth.ts)),
-and only registers social providers whose `*_CLIENT_ID`/`*_CLIENT_SECRET` pair is
-non-empty — so a deploy that sets neither has no way to sign in at all.
+Sign-up stays open, as upstream ships it: with no SMTP configured there is no invite flow, so
+closing it before the first account exists would lock the deployer out. Set
+`NEXT_PUBLIC_DISABLE_SIGN_UP=true` once your account exists. Kan registers social providers
+only for a non-empty `*_CLIENT_ID`/`*_CLIENT_SECRET` pair
+([`packages/auth/src/auth.ts`](https://github.com/kanbn/kan/blob/main/packages/auth/src/auth.ts)).
